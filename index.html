@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cotización Ultra Móvil — Grupo A.R.</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.19.1/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{--accent:#0f766e;--muted:#6b7280;}
+body{font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial; padding:10px; background:#f8fafc;}
+.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(12,12,12,0.06);max-width:600px;margin:0 auto;width:100%;}
+h1{margin:0 0 10px 0;font-size:22px;color:var(--accent);}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px;}
+input, select{padding:8px;border-radius:8px;border:1px solid #e6e9ee;width:100%;box-sizing:border-box;margin-bottom:6px;}
+.btn{padding:10px 14px;border-radius:8px;border:0;cursor:pointer;margin-top:6px;width:100%;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-ghost{background:transparent;border:1px solid #e6e9ee;color:#000;}
+.small{font-size:13px;padding:6px 8px;}
+.item-card{border:1px solid #eef2f7;border-radius:8px;padding:10px;margin-bottom:10px;background:#fbfdff;}
+.item-card .row{display:flex;justify-content:space-between;margin-bottom:4px;}
+.item-card label{font-weight:600;width:40%;}
+.item-card input{width:55%;}
+.totals{margin-top:10px;}
+.totals .row{display:flex;justify-content:space-between;margin-bottom:4px;font-weight:600;}
+</style>
+</head>
+<body>
+
+<div class="card">
+<h1>Cotización</h1>
+<div>
+  <label>Para:</label>
+  <input id="client" type="text" placeholder="Nombre del cliente" value="Sra Martha">
+  <label>Proyecto/Concepto:</label>
+  <input id="project" type="text" placeholder="Descripción corta" value="Trabajo varios">
+  <label>Fecha:</label>
+  <input id="date" type="date">
+  <label>Moneda:</label>
+  <select id="currency"><option value="$">$ MXN</option><option value="€">€</option><option value="US$">US$</option></select>
+  <label>IVA %:</label>
+  <input id="taxRate" type="number" value="16" min="0" max="100">
+</div>
+
+<div id="itemsContainer"></div>
+
+<button class="btn btn-primary" id="addRow">+ Agregar partida</button>
+<button class="btn btn-ghost" id="addSample">Insertar ejemplo</button>
+<button class="btn btn-ghost" id="print">Imprimir / PDF</button>
+<button class="btn btn-ghost" id="downloadExcel">Exportar a Excel</button>
+
+<div class="totals">
+  <div class="row"><span>SUBTOTAL</span><span id="subtotalCell">$0.00</span></div>
+  <div class="row"><span>IVA (<span id="taxRateLabel">16</span>%)</span><span id="taxCell">$0.00</span></div>
+  <div class="row"><span>TOTAL</span><span id="totalCell">$0.00</span></div>
+</div>
+</div>
+
+<script>
+const container=document.getElementById('itemsContainer');
+const taxRateInput=document.getElementById('taxRate');
+const taxLabel=document.getElementById('taxRateLabel');
+const subtotalCell=document.getElementById('subtotalCell');
+const taxCell=document.getElementById('taxCell');
+const totalCell=document.getElementById('totalCell');
+const currencySel=document.getElementById('currency');
+
+function money(v){const cur=currencySel.value||'$';return cur+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+
+function addRow(data={}){
+  const div=document.createElement('div'); div.className='item-card';
+  div.innerHTML=`
+    <div class="row"><label>Descripción:</label><input class="desc" type="text" placeholder="Descripción" value="${data.desc||''}"></div>
+    <div class="row"><label>Unidad:</label><input class="unit" type="text" placeholder="m2, pz..." value="${data.unit||'m2'}"></div>
+    <div class="row"><label>Cantidad:</label><input class="qty" type="number" min="0" step="0.01" placeholder="Cantidad" value="${data.qty||0}"></div>
+    <div class="row"><label>Precio Unit.:</label><input class="price" type="number" min="0" step="0.01" placeholder="Precio unitario" value="${data.price||0}"></div>
+    <div class="row"><label>Importe:</label><span class="importe">${money(0)}</span></div>
+    <button class="btn btn-ghost remove">Eliminar partida</button>
+  `;
+  container.appendChild(div);
+  bindRow(div);
+  recalc();
+}
+
+function bindRow(div){
+  div.querySelectorAll('.qty,.price').forEach(inp=>inp.addEventListener('input',recalc));
+  div.querySelector('.remove').addEventListener('click',()=>{div.remove();recalc();});
+}
+
+function recalc(){
+  let subtotal=0;
+  container.querySelectorAll('.item-card').forEach(div=>{
+    const q=Number(div.querySelector('.qty').value)||0;
+    const p=Number(div.querySelector('.price').value)||0;
+    const imp=q*p;
+    div.querySelector('.importe').textContent=money(imp);
+    subtotal+=imp;
+  });
+  const taxRate=Number(taxRateInput.value)||0;
+  const tax=subtotal*(taxRate/100);
+  const total=subtotal+tax;
+  subtotalCell.textContent=money(subtotal);
+  taxCell.textContent=money(tax);
+  totalCell.textContent=money(total);
+  taxLabel.textContent=taxRate;
+}
+
+// Eventos
+document.getElementById('addRow').addEventListener('click',()=>addRow());
+document.getElementById('addSample').addEventListener('click',()=>{
+  addRow({desc:'POLICARBONATO (6 mm) - instalación', unit:'m2', qty:8.9, price:4700/8.9});
+  addRow({desc:'Lavadero con base herrería', unit:'pz', qty:2, price:2550});
+  addRow({desc:'Piso cerámico antiderrapante', unit:'m2', qty:3, price:1400});
+});
+document.getElementById('print').addEventListener('click',()=>window.print());
+document.getElementById('downloadExcel').addEventListener('click',()=>{
+  const wb=XLSX.utils.book_new();
+  const ws_data=[['#','Descripción','Unidad','Cantidad','Precio Unit.','Importe']];
+  container.querySelectorAll('.item-card').forEach((div,i)=>{
+    const desc=div.querySelector('.desc').value;
+    const unit=div.querySelector('.unit').value;
+    const qty=div.querySelector('.qty').value;
+    const price=div.querySelector('.price').value;
+    const imp=Number(qty)*Number(price);
+    ws_data.push([i+1,desc,unit,qty,price,imp]);
+  });
+  ws_data.push([]);
+  ws_data.push(['','','','','SUBTOTAL',subtotalCell.textContent]);
+  ws_data.push(['','','','','IVA ('+taxLabel.textContent+'%)',taxCell.textContent]);
+  ws_data.push(['','','','','TOTAL',totalCell.textContent]);
+  const ws=XLSX.utils.aoa_to_sheet(ws_data);
+  XLSX.utils.book_append_sheet(wb,ws,'Cotización');
+  XLSX.writeFile(wb,'cotizacion.xlsx');
+});
+
+// Inicialización
+document.getElementById('date').value=new Date().toISOString().slice(0,10);
+</script>
+</body>
+</html>
